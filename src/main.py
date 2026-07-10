@@ -39,8 +39,8 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="auto_blog",
-    description="네이버 IT 리뷰 블로그 자동화 — Gemini + 제품 사진",
-    version="0.1.0",
+    description="네이버 플레이스 리뷰 블로그 자동화 — Gemini + 방문 사진",
+    version="0.2.0",
     lifespan=lifespan,
 )
 

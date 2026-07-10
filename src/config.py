@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     gemini_temperature: float = 0.7
     gemini_max_output_tokens: int = 8192
+    gemini_generate_alt_on_upload: bool = True
 
     # Naver (추후 게시용)
     naver_username: str = ""

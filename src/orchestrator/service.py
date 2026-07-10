@@ -31,7 +31,7 @@ class Orchestrator:
 
         images = store.list_images_by_job(job_id)
         if not images:
-            raise ValueError("제품 사진을 먼저 업로드하세요.")
+            raise ValueError("방문 사진을 먼저 업로드하세요.")
 
         if job.draft_id and not regenerate:
             existing = store.get_draft(job.draft_id)

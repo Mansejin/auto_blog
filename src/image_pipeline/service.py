@@ -1,6 +1,6 @@
 """제품 사진 업로드·전처리 파이프라인.
 
-사용자가 직접 촬영한 이미지를 받아 EXIF(GPS 등) 제거 후 저장합니다.
+사용자가 직접 촬영한 플레이스 방문 사진을 받아 EXIF(GPS 등) 제거 후 저장합니다.
 """
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ class ImagePipelineService:
             exif_stripped=True,
             compressed=True,
             caption=caption,
-            alt_text=alt_text or f"{filename} 제품 사진",
+            alt_text=alt_text or f"{filename} 방문 사진",
             sort_order=sort_order,
         )
 

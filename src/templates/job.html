@@ -13,26 +13,30 @@
 </section>
 
 <section class="panel">
-  <h2>1. 제품 사진 업로드</h2>
-  <p class="muted">직접 촬영한 사진만 올리세요. EXIF(GPS 등)는 서버에서 제거됩니다.</p>
+  <h2>1. 방문 사진 업로드</h2>
+  <p class="muted">외관·인테리어·음식·메뉴판 등 직접 촬영한 사진을 올리세요. EXIF(GPS) 제거 후 Gemini가 ALT·캡션을 자동 생성합니다.</p>
   <form id="upload-form" class="form">
     <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple required />
-    <button type="submit">업로드</button>
+    <button type="submit">업로드 (ALT 자동 생성)</button>
   </form>
   <p id="upload-msg" class="muted"></p>
 
   <div class="thumbs" id="thumbs">
     {% for img in images %}
     <figure>
-      <img src="{{ img.public_url }}" alt="{{ img.alt_text }}" />
-      <figcaption>{{ img.original_filename }}</figcaption>
+      <img src="{{ img.public_url }}" alt="{{ img.alt_text }}" title="{{ img.caption }}" />
+      <figcaption>
+        <strong>{{ img.original_filename }}</strong>
+        {% if img.alt_text %}<span class="alt-line">ALT: {{ img.alt_text }}</span>{% endif %}
+        {% if img.caption %}<span class="cap-line">{{ img.caption }}</span>{% endif %}
+      </figcaption>
     </figure>
     {% endfor %}
   </div>
 </section>
 
 <section class="panel">
-  <h2>2. Gemini로 원고 생성</h2>
+  <h2>2. Gemini로 방문 후기 작성</h2>
   {% if not gemini_ready %}
   <p class="warn">GEMINI_API_KEY를 .env에 설정한 뒤 서버를 재시작하세요.</p>
   {% endif %}
@@ -97,7 +101,7 @@ document.getElementById("upload-form").addEventListener("submit", async (e) => {
   if (!input.files.length) return;
   const fd = new FormData();
   for (const f of input.files) fd.append("files", f);
-  msg.textContent = "업로드 중…";
+  msg.textContent = "업로드 중… (사진마다 ALT 생성 — 잠시 걸릴 수 있음)";
   const res = await fetch(`/api/jobs/${jobId}/images`, { method: "POST", body: fd });
   const json = await res.json();
   msg.textContent = json.message || (json.success ? "완료" : "실패");

@@ -2,37 +2,46 @@
 {% block title %}대시보드 · auto_blog{% endblock %}
 {% block content %}
 <section class="hero">
-  <h1>제품 사진으로 IT 리뷰 원고 만들기</h1>
-  <p>촬영한 사진을 올리면 Gemini가 보고 IT 리뷰 초안을 작성합니다.</p>
+  <h1>플레이스 사진으로 방문 후기 만들기</h1>
+  <p>카페·맛집·나들이 장소를 직접 촬영한 사진을 올리면 Gemini가 리뷰 초안과 이미지 ALT를 작성합니다.</p>
   {% if not gemini_ready %}
   <p class="warn">GEMINI_API_KEY가 아직 없습니다. <code>.env</code>에 키를 넣어야 원고 생성이 됩니다.</p>
   {% endif %}
 </section>
 
 <section class="panel">
-  <h2>새 리뷰 잡</h2>
+  <h2>새 플레이스 리뷰</h2>
   <form class="form" method="post" action="/ui/jobs">
-    <label>제품명 *
-      <input name="product_name" required placeholder="예: Sony WH-1000XM5" />
+    <label>장소명 *
+      <input name="product_name" required placeholder="예: 카페 레이어드 성수" />
     </label>
-    <label>키워드
-      <input name="keyword" placeholder="예: 노이즈캔슬링 헤드폰 추천" />
+    <label>검색 키워드
+      <input name="keyword" placeholder="예: 성수 카페 추천, 성수 데이트" />
     </label>
-    <label>카테고리
-      <input name="product_category" placeholder="예: 이어폰/헤드폰" />
+    <label>유형
+      <input name="product_category" placeholder="예: 카페, 맛집, 공원, 전시" list="place-types" />
+      <datalist id="place-types">
+        <option value="카페"></option>
+        <option value="맛집"></option>
+        <option value="브런치"></option>
+        <option value="베이커리"></option>
+        <option value="공원"></option>
+        <option value="전시·체험"></option>
+        <option value="술집"></option>
+      </datalist>
     </label>
-    <label>제품 URL
-      <input name="target_url" placeholder="https://..." />
+    <label>네이버 지도 URL
+      <input name="target_url" placeholder="https://map.naver.com/..." />
     </label>
-    <label>실사용 메모
-      <textarea name="extra_notes" rows="3" placeholder="배터리, 착용감 등 직접 느낀 점"></textarea>
+    <label>방문 메모
+      <textarea name="extra_notes" rows="4" placeholder="메뉴·가격·주차·대기·분위기 등 직접 느낀 점 (AI가 추측하지 않도록 적어주세요)"></textarea>
     </label>
-    <button type="submit">잡 만들고 사진 업로드</button>
+    <button type="submit">리뷰 만들고 사진 업로드</button>
   </form>
 </section>
 
 <section class="panel">
-  <h2>최근 잡</h2>
+  <h2>최근 리뷰</h2>
   {% if jobs %}
   <ul class="job-list">
     {% for job in jobs %}
@@ -41,12 +50,12 @@
         <strong>{{ job.product_name }}</strong>
         <span class="status status-{{ job.status }}">{{ job.status }}</span>
       </a>
-      <small>{{ job.created_at.strftime('%Y-%m-%d %H:%M') if job.created_at else '' }} · {{ job.keyword }}</small>
+      <small>{{ job.created_at.strftime('%Y-%m-%d %H:%M') if job.created_at else '' }} · {{ job.product_category or job.keyword }}</small>
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="muted">아직 생성된 잡이 없습니다.</p>
+  <p class="muted">아직 작성한 리뷰가 없습니다.</p>
   {% endif %}
 </section>
 {% endblock %}

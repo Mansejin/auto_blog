@@ -6,6 +6,8 @@ from pathlib import Path
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
 
+from src.ai_writer.service import gemini_writer
+from src.config import settings
 from src.image_pipeline.service import image_pipeline
 from src.naver_publisher.service import naver_publisher
 from src.orchestrator.service import orchestrator
@@ -90,6 +92,18 @@ async def upload_images(
                 file=file,
                 sort_order=len(existing) + idx,
             )
+            if settings.gemini_api_key and settings.gemini_generate_alt_on_upload:
+                try:
+                    alt, caption = await gemini_writer.generate_image_metadata(
+                        asset,
+                        place_name=job.product_name,
+                        place_category=job.product_category,
+                        keyword=job.keyword,
+                    )
+                    asset.alt_text = alt
+                    asset.caption = caption
+                except Exception:
+                    pass  # ALT 실패해도 업로드는 성공
             store.save_image(asset)
             job.image_asset_ids.append(asset.id)
             saved.append(asset.model_dump(mode="json"))

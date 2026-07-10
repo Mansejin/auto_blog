@@ -1,8 +1,4 @@
-"""Google Gemini 기반 IT 리뷰 원고 작성기.
-
-제품 사진을 멀티모달 입력으로 넘겨, 시각적 관찰 + 사용자 메타로
-네이버 블로그용 IT 리뷰 원고를 생성합니다.
-"""
+"""Google Gemini 기반 플레이스 리뷰 원고 작성기."""
 from __future__ import annotations
 
 import json
@@ -11,6 +7,7 @@ import mimetypes
 import re
 from pathlib import Path
 
+from src.ai_writer.prompts import IMAGE_ALT_SYSTEM_PROMPT, PLACE_REVIEW_SYSTEM_PROMPT
 from src.config import settings
 from src.shared.schemas import (
     ContentJob,
@@ -22,41 +19,9 @@ from src.shared.schemas import (
 
 logger = logging.getLogger(__name__)
 
-IT_REVIEW_SYSTEM_PROMPT = """당신은 한국어 IT/전자기기 실사용 리뷰 전문 블로거입니다.
-네이버 블로그에 올릴 IT 제품 리뷰 원고를 작성합니다.
-
-규칙:
-1. 업로드된 제품 사진을 꼼꼼히 보고, 사진에서 실제로 보이는 디자인·구성품·디테일만 서술하세요.
-2. 사진에 없는 스펙을 단정하지 마세요. 모를 때는 "공식 스펙 확인 필요"로 표시하세요.
-3. 톤: 친근하지만 정보 밀도 높은 실사용 리뷰. 과장 광고 문구 금지.
-4. 구성은 반드시 아래 섹션 순서를 따르세요:
-   - 개요/첫인상
-   - 구성품 & 디자인
-   - 주요 기능·스펙 (사진·제공 정보 기준)
-   - 실사용 장점
-   - 아쉬운 점
-   - 이런 분께 추천
-   - 총평
-5. 각 섹션 body는 네이버 블로그에 바로 붙여넣기 좋은 문단(3~8문장)으로 작성하세요.
-6. 반드시 아래 JSON만 출력하세요. 마크다운 코드펜스 금지.
-
-{
-  "title": "네이버 검색에 강한 제목",
-  "meta_description": "120자 이내 요약",
-  "focus_keyword": "핵심 키워드",
-  "tags": ["태그1", "태그2"],
-  "category": "IT/디지털",
-  "image_observations": "사진에서 관찰한 내용 요약",
-  "sections": [
-    {"heading": "섹션제목", "body": "본문", "image_hints": ["첫 번째 사진", "제품 정면"]}
-  ],
-  "full_markdown": "전체 글을 마크다운으로 이어붙인 버전"
-}
-"""
-
 
 class GeminiWriterService:
-    """Gemini 멀티모달로 원고를 생성합니다."""
+    """Gemini 멀티모달로 플레이스 리뷰 원고·이미지 메타를 생성합니다."""
 
     def __init__(self) -> None:
         self._client = None
@@ -72,40 +37,79 @@ class GeminiWriterService:
             self._client = genai.Client(api_key=settings.gemini_api_key)
         return self._client
 
+    async def generate_image_metadata(
+        self,
+        asset: ImageAsset,
+        place_name: str,
+        place_category: str = "",
+        keyword: str = "",
+    ) -> tuple[str, str]:
+        """사진 1장에 대한 alt_text·caption 생성."""
+        path = Path(asset.stored_path)
+        if not path.exists():
+            return asset.alt_text, asset.caption
+
+        client = self._get_client()
+        from google.genai import types
+
+        mime = mimetypes.guess_type(path.name)[0] or "image/jpeg"
+        prompt = f"""장소명: {place_name}
+유형: {place_category or "플레이스"}
+검색 키워드: {keyword or place_name}
+사진 번호: {asset.sort_order + 1}
+
+이 플레이스 방문 사진의 alt_text와 caption을 작성하세요."""
+
+        response = client.models.generate_content(
+            model=settings.gemini_model,
+            contents=[
+                types.Part.from_text(text=prompt),
+                types.Part.from_bytes(data=path.read_bytes(), mime_type=mime),
+            ],
+            config=types.GenerateContentConfig(
+                system_instruction=IMAGE_ALT_SYSTEM_PROMPT,
+                temperature=0.4,
+                max_output_tokens=512,
+                response_mime_type="application/json",
+            ),
+        )
+        parsed = self._parse_json(response.text or "")
+        alt = str(parsed.get("alt_text", "")).strip()
+        caption = str(parsed.get("caption", "")).strip()
+        if not alt:
+            alt = f"{place_name} 방문 사진"
+        return alt[:120], caption[:200]
+
     async def write_review(
         self,
         job: ContentJob,
         images: list[ImageAsset],
         research: KeywordResearch | None = None,
     ) -> PostDraft:
-        """제품 이미지 + 메타로 IT 리뷰 초안 생성."""
+        """방문 사진 + 메타로 플레이스 리뷰 초안 생성."""
         if not images:
-            raise ValueError("원고 생성에는 최소 1장의 제품 사진이 필요합니다.")
+            raise ValueError("원고 생성에는 최소 1장의 방문 사진이 필요합니다.")
 
         client = self._get_client()
         from google.genai import types
 
-        parts: list = []
+        parts: list = [types.Part.from_text(text=self._build_user_prompt(job, research, images))]
 
-        # 사용자 컨텍스트
-        parts.append(types.Part.from_text(text=self._build_user_prompt(job, research, images)))
-
-        # 제품 사진들 (Gemini vision)
         for idx, asset in enumerate(images, start=1):
             path = Path(asset.stored_path)
             if not path.exists():
                 logger.warning("이미지 파일 없음: %s", path)
                 continue
             mime = mimetypes.guess_type(path.name)[0] or "image/jpeg"
-            data = path.read_bytes()
-            parts.append(types.Part.from_text(text=f"[사진 {idx}] 파일명: {asset.original_filename}"))
-            parts.append(types.Part.from_bytes(data=data, mime_type=mime))
+            label = asset.alt_text or asset.original_filename
+            parts.append(types.Part.from_text(text=f"[사진 {idx}] {label}"))
+            parts.append(types.Part.from_bytes(data=path.read_bytes(), mime_type=mime))
 
         response = client.models.generate_content(
             model=settings.gemini_model,
             contents=parts,
             config=types.GenerateContentConfig(
-                system_instruction=IT_REVIEW_SYSTEM_PROMPT,
+                system_instruction=PLACE_REVIEW_SYSTEM_PROMPT,
                 temperature=settings.gemini_temperature,
                 max_output_tokens=settings.gemini_max_output_tokens,
                 response_mime_type="application/json",
@@ -115,28 +119,23 @@ class GeminiWriterService:
         raw = (response.text or "").strip()
         parsed = self._parse_json(raw)
         sections = [
-            DraftSection(
-                heading=s.get("heading", "섹션"),
-                body=s.get("body", ""),
-                image_asset_ids=[],  # 오케스트레이터가 매핑 가능
-            )
+            DraftSection(heading=s.get("heading", "섹션"), body=s.get("body", ""))
             for s in parsed.get("sections", [])
         ]
-
-        # 섹션에 이미지를 순서대로 힌트 매핑 (간단 MVP)
         for i, section in enumerate(sections):
             if i < len(images):
                 section.image_asset_ids = [images[i].id]
 
+        default_category = job.product_category or "맛집/카페"
         return PostDraft(
             job_id=job.id,
-            title=parsed.get("title") or f"{job.product_name} 실사용 리뷰",
+            title=parsed.get("title") or f"{job.product_name} 방문 후기",
             meta_description=parsed.get("meta_description", ""),
             sections=sections,
             full_markdown=parsed.get("full_markdown", ""),
             focus_keyword=parsed.get("focus_keyword") or job.keyword or job.product_name,
             tags=parsed.get("tags") or [],
-            category=parsed.get("category") or job.product_category or "IT/디지털",
+            category=parsed.get("category") or default_category,
             image_observations=parsed.get("image_observations", ""),
             raw_llm_output=raw,
         )
@@ -153,23 +152,23 @@ class GeminiWriterService:
             related = ", ".join(research.related_keywords)
             suggested = research.suggested_title or ""
 
-        return f"""다음 제품의 실사용 IT 리뷰를 작성해 주세요.
+        return f"""다음 장소의 네이버 블로그 플레이스 리뷰를 작성해 주세요.
 
-제품명: {job.product_name}
-카테고리: {job.product_category or "(미지정)"}
+장소명: {job.product_name}
+유형: {job.product_category or "(미지정 — 카페/맛집/공원 등)"}
 타깃 키워드: {job.keyword or job.product_name}
-제품 URL: {job.target_url or "(없음)"}
-작성자 추가 메모: {job.extra_notes or "(없음)"}
+네이버 지도·공식 URL: {job.target_url or "(없음)"}
+방문 메모 (작성자 직접 입력): {job.extra_notes or "(없음)"}
 추천 제목 힌트: {suggested or "(없음)"}
 연관 키워드: {related or "(없음)"}
-첨부 사진 수: {len(images)}장
+첨부 사진: {len(images)}장
 
-사진은 제가 직접 촬영한 제품 사진입니다. 사진에 보이는 내용을 중심으로 리뷰를 작성하세요.
+사진은 제가 직접 방문해 촬영한 것입니다. 사진과 방문 메모를 중심으로 솔직한 후기를 작성하세요.
+영업시간·가격·주소는 메모에 없으면 추측하지 마세요.
 """
 
     def _parse_json(self, raw: str) -> dict:
         text = raw.strip()
-        # 혹시 코드펜스가 섞여 온 경우
         fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", text)
         if fence:
             text = fence.group(1).strip()
@@ -182,7 +181,7 @@ class GeminiWriterService:
                 "meta_description": "",
                 "focus_keyword": "",
                 "tags": [],
-                "category": "IT/디지털",
+                "category": "맛집/카페",
                 "image_observations": "",
                 "sections": [{"heading": "원문", "body": raw}],
                 "full_markdown": raw,

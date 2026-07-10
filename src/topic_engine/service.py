@@ -1,11 +1,4 @@
-"""토픽/키워드 엔진 서비스 — 스텁 구현.
-
-TODO (실제 구현 시):
-- 네이버 DataLab API 연동으로 검색량 트렌드 수집
-- 네이버 쇼핑/블로그 검색 결과 스크래핑으로 경쟁 분석
-- 제품 카테고리별 SEO 키워드 클러스터링
-- 연관 키워드 확장 (자동완성 크롤링)
-"""
+"""토픽/키워드 엔진 — 플레이스 리뷰용 스텁."""
 from __future__ import annotations
 
 import asyncio
@@ -15,40 +8,36 @@ from src.shared.schemas import KeywordResearch
 
 
 class TopicEngineService:
-    """키워드 조사 및 주제 추천."""
+    """플레이스 키워드 조사 및 주제 추천 (현재: 목 데이터)."""
 
-    async def research_keyword(self, keyword: str, product_name: str) -> KeywordResearch:
-        """키워드 조사 실행 (현재: 목 데이터 반환)."""
-        # TODO: 실제 DataLab API + 크롤링으로 교체
-        await asyncio.sleep(0.1)  # I/O 시뮬레이션
+    async def research_keyword(self, keyword: str, place_name: str) -> KeywordResearch:
+        await asyncio.sleep(0.1)
 
+        base = keyword or place_name
         mock_related = [
-            f"{keyword} 추천",
-            f"{keyword} 비교",
-            f"{keyword} 가격",
-            f"{product_name} 리뷰",
-            f"{product_name} 단점",
+            f"{base} 후기",
+            f"{base} 메뉴",
+            f"{base} 분위기",
+            f"{base} 주차",
+            f"{place_name} 가볼만한곳",
+            f"{place_name} 데이트",
         ]
 
         return KeywordResearch(
-            keyword=keyword,
-            search_volume_estimate=random.randint(1_000, 50_000),
+            keyword=base,
+            search_volume_estimate=random.randint(2_000, 80_000),
             competition=random.choice(["low", "medium", "high"]),
             related_keywords=mock_related,
             naver_datalab_trend=[random.uniform(20, 100) for _ in range(8)],
-            suggested_title=f"[실사용 리뷰] {product_name} — {keyword} 완벽 분석",
+            suggested_title=f"{place_name} 방문 후기 — {base} 솔직 리뷰",
         )
 
-    async def suggest_topics(
-        self, category: str, count: int = 5
-    ) -> list[dict[str, str]]:
-        """카테고리 기반 주제 추천 (현재: 하드코딩 목 데이터)."""
-        # TODO: 트렌드 크롤링 기반으로 교체
+    async def suggest_topics(self, category: str, count: int = 5) -> list[dict[str, str]]:
         templates = [
-            {"keyword": f"{category} 추천", "product_name": f"인기 {category} TOP 5"},
-            {"keyword": f"{category} 비교", "product_name": f"{category} 브랜드 비교"},
-            {"keyword": f"가성비 {category}", "product_name": f"가성비 {category} 선택 가이드"},
-            {"keyword": f"{category} 단점", "product_name": f"{category} 솔직 리뷰"},
-            {"keyword": f"{category} 구매 가이드", "product_name": f"{category} 구매 전 체크리스트"},
+            {"keyword": f"{category} 추천", "product_name": f"인기 {category} 모음"},
+            {"keyword": f"{category} 데이트", "product_name": f"분위기 좋은 {category}"},
+            {"keyword": f"{category} 맛집", "product_name": f"{category} 현지인 추천"},
+            {"keyword": f"가성비 {category}", "product_name": f"가성비 {category} 리스트"},
+            {"keyword": f"{category} 주차", "product_name": f"주차 편한 {category}"},
         ]
         return templates[:count]

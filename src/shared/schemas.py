@@ -60,8 +60,8 @@ class ContentJob(BaseModel):
     platform: PublishPlatform = PublishPlatform.NAVER
 
     keyword: str = ""
-    product_name: str
-    product_category: str = ""
+    product_name: str  # 장소명 (카페·맛집·공원 등)
+    product_category: str = ""  # 예: 카페, 맛집, 공원
     target_url: str = ""
     extra_notes: str = ""  # 사용자가 추가한 실사용 메모
 
@@ -135,7 +135,7 @@ def build_markdown_from_draft(title: str, sections: list[DraftSection]) -> str:
 
 
 class ImageAsset(BaseModel):
-    """사용자가 직접 촬영해 업로드한 제품 이미지."""
+    """사용자가 직접 촬영한 플레이스 방문 사진."""
 
     id: str = Field(default_factory=new_id)
     job_id: str

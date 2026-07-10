@@ -14,7 +14,6 @@ engine = create_engine(_sync_url, echo=settings.is_dev)
 
 
 def init_db() -> None:
-    Path = __import__("pathlib").Path
     db_path = _sync_url.split("///", 1)[-1]
     if db_path.startswith("./"):
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)

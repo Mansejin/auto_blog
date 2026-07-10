@@ -54,19 +54,23 @@ auto_blog/
 
 ## 빠른 시작 (로컬 개발)
 
-### 1. 환경 설정
+### 1. 환경 설정 (Windows)
 
 ```powershell
-# 가상환경 생성 및 활성화
+cd "C:\Users\sea36\OneDrive\문서\GitHub\auto_blog"
+git pull origin main
+.\scripts\install.ps1
+notepad .env   # GEMINI_API_KEY 입력
+```
+
+또는 수동:
+
+```powershell
 python -m venv .venv
-.venv\Scripts\activate
-
-# 패키지 설치
-pip install -r requirements.txt
-
-# 환경 변수 설정
+.\.venv\Scripts\Activate.ps1
+pip install -e .
 copy .env.example .env
-# .env 파일을 열어 OPENAI_API_KEY 등 입력
+# .env 에 GEMINI_API_KEY 입력
 ```
 
 ### 2. 서버 실행

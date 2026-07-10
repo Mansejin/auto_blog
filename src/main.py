@@ -18,7 +18,7 @@ from src.api.routes import api, media_router
 from src.config import settings
 from src.orchestrator.service import orchestrator
 from src.shared.schemas import ContentJobCreate
-from src.shared.store import store
+from src.shared.store import init_db, store
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -33,6 +33,7 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 async def lifespan(_app: FastAPI):
     Path(settings.image_upload_dir).mkdir(parents=True, exist_ok=True)
     Path("data").mkdir(exist_ok=True)
+    init_db()
     yield
 
 

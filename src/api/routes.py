@@ -13,8 +13,12 @@ from src.shared.schemas import (
     APIResponse,
     ContentJobCreate,
     DraftReviewUpdate,
+    DraftUpdate,
     GenerateRequest,
+    JobStatus,
     ReviewDecision,
+    build_markdown_from_draft,
+    now_kst,
 )
 from src.shared.store import store
 
@@ -154,6 +158,41 @@ async def export_markdown(draft_id: str) -> PlainTextResponse:
     )
 
 
+@api.patch("/drafts/{draft_id}", response_model=APIResponse)
+async def update_draft(draft_id: str, payload: DraftUpdate) -> APIResponse:
+    draft = store.get_draft(draft_id)
+    if not draft:
+        raise HTTPException(404, "초안을 찾을 수 없습니다.")
+
+    if payload.title is not None:
+        draft.title = payload.title.strip()
+    if payload.meta_description is not None:
+        draft.meta_description = payload.meta_description.strip()
+    if payload.tags is not None:
+        draft.tags = [t.strip() for t in payload.tags if t.strip()]
+    if payload.sections is not None:
+        draft.sections = payload.sections
+
+    draft.full_markdown = build_markdown_from_draft(draft.title, draft.sections)
+    draft.review_decision = ReviewDecision.EDIT_REQUESTED
+    store.save_draft(draft)
+
+    return APIResponse(message="초안이 저장되었습니다.", data=draft.model_dump(mode="json"))
+
+
+@api.get("/drafts/{draft_id}/export.txt")
+async def export_plain_text(draft_id: str) -> PlainTextResponse:
+    draft = store.get_draft(draft_id)
+    if not draft:
+        raise HTTPException(404, "초안을 찾을 수 없습니다.")
+    text = naver_publisher.export_plain_text(draft)
+    return PlainTextResponse(
+        text,
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="draft-{draft_id[:8]}.txt"'},
+    )
+
+
 @api.post("/drafts/{draft_id}/review", response_model=APIResponse)
 async def review_draft(draft_id: str, payload: DraftReviewUpdate) -> APIResponse:
     draft = store.get_draft(draft_id)
@@ -166,8 +205,6 @@ async def review_draft(draft_id: str, payload: DraftReviewUpdate) -> APIResponse
     job = store.get_job(draft.job_id)
     if job:
         if payload.decision == ReviewDecision.APPROVED:
-            from src.shared.schemas import JobStatus, now_kst
-
             job.status = JobStatus.APPROVED
             job.updated_at = now_kst()
             store.save_job(job)

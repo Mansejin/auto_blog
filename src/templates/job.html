@@ -43,33 +43,52 @@
 </section>
 
 {% if draft %}
-<section class="panel draft">
-  <h2>3. 초안 미리보기</h2>
-  <div class="draft-head">
-    <h3>{{ draft.title }}</h3>
-    <a class="btn-ghost" href="/api/drafts/{{ draft.id }}/export.md">마크다운 다운로드</a>
+<section class="panel draft" id="draft-panel">
+  <h2>3. 초안 편집 · 승인</h2>
+  <div class="draft-actions">
+    <button type="button" id="save-draft-btn">저장</button>
+    <button type="button" id="approve-btn" class="btn-ok">승인</button>
+    <button type="button" id="copy-btn" class="btn-ghost">네이버용 복사</button>
+    <a class="btn-ghost" href="/api/drafts/{{ draft.id }}/export.md">마크다운</a>
+    <a class="btn-ghost" href="/api/drafts/{{ draft.id }}/export.txt">텍스트</a>
   </div>
+  <p id="draft-msg" class="muted"></p>
+
+  <label class="field-label">제목
+    <input id="draft-title" type="text" value="{{ draft.title }}" />
+  </label>
+  <label class="field-label">SEO 요약
+    <textarea id="draft-meta" rows="2">{{ draft.meta_description }}</textarea>
+  </label>
+  <label class="field-label">태그 (쉼표 구분)
+    <input id="draft-tags" type="text" value="{{ draft.tags | join(', ') }}" />
+  </label>
+
   {% if draft.image_observations %}
-  <details>
+  <details class="obs-block">
     <summary>Gemini 이미지 관찰</summary>
     <p>{{ draft.image_observations }}</p>
   </details>
   {% endif %}
-  <p class="muted">{{ draft.meta_description }}</p>
-  <p class="tags">
-    {% for t in draft.tags %}<span>#{{ t }}</span>{% endfor %}
-  </p>
-  {% for section in draft.sections %}
-  <article class="section">
-    <h4>{{ section.heading }}</h4>
-    <p>{{ section.body }}</p>
-  </article>
-  {% endfor %}
+
+  <div id="sections-editor">
+    {% for section in draft.sections %}
+    <article class="section-edit" data-index="{{ loop.index0 }}">
+      <label class="field-label">섹션 제목
+        <input type="text" class="section-heading" value="{{ section.heading }}" />
+      </label>
+      <label class="field-label">본문
+        <textarea class="section-body" rows="6">{{ section.body }}</textarea>
+      </label>
+    </article>
+    {% endfor %}
+  </div>
 </section>
 {% endif %}
 
 <script>
 const jobId = "{{ job.id }}";
+const draftId = {{ draft.id | tojson if draft else "null" }};
 
 document.getElementById("upload-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -85,29 +104,86 @@ document.getElementById("upload-form").addEventListener("submit", async (e) => {
   if (json.success) location.reload();
 });
 
-document.getElementById("generate-btn").addEventListener("click", async () => {
-  const btn = document.getElementById("generate-btn");
-  const msg = document.getElementById("gen-msg");
-  btn.disabled = true;
-  msg.textContent = "Gemini가 사진을 보고 원고를 작성하는 중… (수십 초 걸릴 수 있음)";
-  try {
-    const res = await fetch("/api/generate", {
+const genBtn = document.getElementById("generate-btn");
+if (genBtn) {
+  genBtn.addEventListener("click", async () => {
+    const msg = document.getElementById("gen-msg");
+    genBtn.disabled = true;
+    msg.textContent = "Gemini가 사진을 보고 원고를 작성하는 중… (수십 초 걸릴 수 있음)";
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_id: jobId, regenerate: true }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        msg.textContent = json.detail || "생성 실패";
+        genBtn.disabled = false;
+        return;
+      }
+      msg.textContent = "완료!";
+      location.reload();
+    } catch (err) {
+      msg.textContent = String(err);
+      genBtn.disabled = false;
+    }
+  });
+}
+
+function collectDraftPayload() {
+  const sections = [...document.querySelectorAll(".section-edit")].map((el) => ({
+    heading: el.querySelector(".section-heading").value.trim(),
+    body: el.querySelector(".section-body").value.trim(),
+    image_asset_ids: [],
+  }));
+  const tags = document.getElementById("draft-tags").value
+    .split(",")
+    .map((t) => t.trim().replace(/^#/, ""))
+    .filter(Boolean);
+  return {
+    title: document.getElementById("draft-title").value.trim(),
+    meta_description: document.getElementById("draft-meta").value.trim(),
+    tags,
+    sections,
+  };
+}
+
+async function saveDraft() {
+  const msg = document.getElementById("draft-msg");
+  msg.textContent = "저장 중…";
+  const res = await fetch(`/api/drafts/${draftId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(collectDraftPayload()),
+  });
+  const json = await res.json();
+  msg.textContent = res.ok ? "저장됨" : (json.detail || "저장 실패");
+}
+
+if (draftId) {
+  document.getElementById("save-draft-btn").addEventListener("click", saveDraft);
+
+  document.getElementById("approve-btn").addEventListener("click", async () => {
+    await saveDraft();
+    const msg = document.getElementById("draft-msg");
+    const res = await fetch(`/api/drafts/${draftId}/review`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ job_id: jobId, regenerate: true }),
+      body: JSON.stringify({ decision: "approved", note: "" }),
     });
-    const json = await res.json();
-    if (!res.ok) {
-      msg.textContent = json.detail || "생성 실패";
-      btn.disabled = false;
-      return;
+    if (res.ok) {
+      msg.textContent = "승인됨 — 네이버 에디터에 붙여넣으세요.";
+      location.reload();
     }
-    msg.textContent = "완료!";
-    location.reload();
-  } catch (err) {
-    msg.textContent = String(err);
-    btn.disabled = false;
-  }
-});
+  });
+
+  document.getElementById("copy-btn").addEventListener("click", async () => {
+    const res = await fetch(`/api/drafts/${draftId}/export.txt`);
+    const text = await res.text();
+    await navigator.clipboard.writeText(text);
+    document.getElementById("draft-msg").textContent = "클립보드에 복사됨 (네이버 에디터에 붙여넣기)";
+  });
+}
 </script>
 {% endblock %}

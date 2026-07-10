@@ -51,6 +51,7 @@ class Orchestrator:
             store.save_job(job)
 
             draft = await gemini_writer.write_review(job, images, research)
+            store.delete_drafts_for_job(job_id, except_id=draft.id)
             store.save_draft(draft)
 
             job.draft_id = draft.id

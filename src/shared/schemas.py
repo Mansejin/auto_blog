@@ -115,6 +115,25 @@ class DraftReviewUpdate(BaseModel):
     note: str = ""
 
 
+class DraftUpdate(BaseModel):
+    """초안 수동 편집."""
+
+    title: str | None = None
+    meta_description: str | None = None
+    tags: list[str] | None = None
+    sections: list[DraftSection] | None = None
+
+
+def build_markdown_from_draft(title: str, sections: list[DraftSection]) -> str:
+    lines = [f"# {title}", ""]
+    for section in sections:
+        lines.append(f"## {section.heading}")
+        lines.append("")
+        lines.append(section.body)
+        lines.append("")
+    return "\n".join(lines).strip() + "\n"
+
+
 class ImageAsset(BaseModel):
     """사용자가 직접 촬영해 업로드한 제품 이미지."""
 

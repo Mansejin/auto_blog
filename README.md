@@ -56,21 +56,29 @@ auto_blog/
 
 ### 1. 환경 설정 (Windows)
 
-```powershell
-cd "C:\Users\sea36\OneDrive\문서\GitHub\auto_blog"
+**PowerShell 실행 정책 때문에 `.ps1`이 막히면 `install.bat` 사용 (권장):**
+
+```cmd
+cd C:\Users\sea36\OneDrive\문서\GitHub\auto_blog
 git pull origin main
-.\scripts\install.ps1
-notepad .env   # GEMINI_API_KEY 입력
+scripts\install.bat
+notepad .env
+scripts\run.bat
 ```
 
-또는 수동:
+PowerShell에서 직접 (가상환경 활성화 없이):
 
 ```powershell
+git pull origin main
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -e .
-copy .env.example .env
-# .env 에 GEMINI_API_KEY 입력
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+`install.ps1` 사용 시 (실행 정책 허용된 경우만):
+
+```powershell
+.\scripts\install.ps1
 ```
 
 ### 2. 서버 실행

@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -44,8 +43,12 @@ class Settings(BaseSettings):
     scheduler_timezone: str = "Asia/Seoul"
     auto_publish: bool = False
 
-    # CORS
-    cors_origins: list[str] = Field(default=["http://localhost:8000"])
+    # CORS — .env 에서 쉼표 구분 (예: http://localhost:8000,http://127.0.0.1:8000)
+    cors_origins: str = "http://localhost:8000"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
 
     @property
     def is_dev(self) -> bool:

@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+dist/
+build/
+
+# 환경 변수 (절대 커밋 금지!)
+.env
+.env.local
+.env.production
+
+# 데이터 / DB
+data/
+*.db
+*.sqlite
+
+# 이미지 업로드
+uploads/
+
+# IDE / Cursor
+.vscode/
+.idea/
+.cursor/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 테스트 커버리지
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Ruff / Mypy
+.ruff_cache/
+.mypy_cache/

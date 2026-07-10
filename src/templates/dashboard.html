@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}대시보드{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">전체 현황</div>
+  <div class="page-sub">콘텐츠 잡 파이프라인 모니터링</div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">전체 잡</div>
+    <div class="stat-value">{{ stats.total }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">대기 중</div>
+    <div class="stat-value" style="color: #555;">{{ stats.pending }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">리뷰 대기</div>
+    <div class="stat-value" style="color: #856404;">{{ stats.reviewing }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">게시 완료</div>
+    <div class="stat-value" style="color: #198754;">{{ stats.done }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">실패</div>
+    <div class="stat-value" style="color: #dc3545;">{{ stats.failed }}</div>
+  </div>
+</div>
+
+<div class="alert alert-info">
+  시작하려면 <strong>새 잡 만들기</strong>를 클릭하거나
+  <code>POST /api/jobs/</code> API를 호출하세요.
+  OPENAI_API_KEY를 설정하면 실제 AI 초안이 생성됩니다.
+</div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+    <div class="card-title">콘텐츠 잡 목록</div>
+    <a href="/api/jobs/" class="btn btn-outline btn-sm">JSON으로 보기</a>
+  </div>
+
+  {% if jobs %}
+  <table>
+    <thead>
+      <tr>
+        <th>제품명</th>
+        <th>키워드</th>
+        <th>카테고리</th>
+        <th>상태</th>
+        <th>생성일</th>
+        <th>액션</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for job in jobs %}
+      <tr>
+        <td><strong>{{ job.product_name }}</strong></td>
+        <td>{{ job.keyword }}</td>
+        <td>{{ job.product_category or "—" }}</td>
+        <td>
+          <span class="badge badge-{{ job.status }}">{{ job.status }}</span>
+        </td>
+        <td style="color: var(--muted); white-space: nowrap;">
+          {{ job.created_at.strftime('%m/%d %H:%M') if job.created_at else "—" }}
+        </td>
+        <td>
+          {% if job.status == "reviewing" %}
+          <a href="/jobs/{{ job.id }}/review" class="btn btn-primary btn-sm">리뷰</a>
+          {% elif job.draft_id %}
+          <a href="/api/drafts/{{ job.draft_id }}" class="btn btn-outline btn-sm">초안 보기</a>
+          {% else %}
+          <span style="color: var(--muted); font-size: 0.8rem;">처리 중…</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div style="text-align:center; padding: 2rem; color: var(--muted);">
+    아직 콘텐츠 잡이 없습니다.<br>
+    <a href="/api/docs#/orchestrator/create_job_api_jobs__post" class="btn btn-primary" style="margin-top:1rem;">첫 잡 만들기 (Swagger)</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

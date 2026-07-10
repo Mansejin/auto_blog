@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}리뷰 — {{ job.product_name if job else "알 수 없음" }}{% endblock %}
+{% block content %}
+{% if not job %}
+<div class="alert alert-warning">잡을 찾을 수 없습니다.</div>
+{% else %}
+<div class="page-header">
+  <div class="page-title">{{ job.product_name }} 리뷰</div>
+  <div class="page-sub">키워드: {{ job.keyword }} · 상태: <span class="badge badge-{{ job.status }}">{{ job.status }}</span></div>
+</div>
+
+{% if draft %}
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-title">초안 정보</div>
+  <p style="font-size:1.1rem; font-weight:600; margin-bottom:0.5rem;">{{ draft.title }}</p>
+  <p style="color: var(--muted); font-size:0.875rem;">{{ draft.meta_description }}</p>
+  <div style="margin-top:0.75rem;">
+    {% for tag in draft.tags %}
+    <span class="badge badge-drafting" style="margin-right:4px;">#{{ tag }}</span>
+    {% endfor %}
+  </div>
+</div>
+
+{% for section in draft.sections %}
+<div class="card" style="margin-bottom:0.75rem;">
+  <h3 style="font-size:1rem; font-weight:600; margin-bottom:0.5rem;">{{ section.heading }}</h3>
+  <div style="font-size:0.9rem; line-height:1.7; white-space:pre-wrap;">{{ section.body }}</div>
+</div>
+{% endfor %}
+
+<div style="display:flex; gap:0.75rem; margin-top:1.5rem;">
+  <form method="post" action="/api/jobs/{{ job.id }}/approve">
+    <button type="submit" class="btn btn-success">게시 승인 (스텁)</button>
+  </form>
+  <a href="/api/publish/{{ draft.id }}/export" target="_blank" class="btn btn-outline">HTML 내보내기</a>
+  <a href="/" class="btn btn-outline">목록으로</a>
+</div>
+
+{% else %}
+<div class="alert alert-warning">
+  초안이 아직 생성되지 않았습니다. 파이프라인이 실행 중이거나 오류가 발생했을 수 있습니다.
+</div>
+{% if job.error %}
+<div class="card"><strong>오류:</strong> {{ job.error }}</div>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

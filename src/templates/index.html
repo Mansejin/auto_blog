@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}대시보드 · auto_blog{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>제품 사진으로 IT 리뷰 원고 만들기</h1>
+  <p>촬영한 사진을 올리면 Gemini가 보고 IT 리뷰 초안을 작성합니다.</p>
+  {% if not gemini_ready %}
+  <p class="warn">GEMINI_API_KEY가 아직 없습니다. <code>.env</code>에 키를 넣어야 원고 생성이 됩니다.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>새 리뷰 잡</h2>
+  <form class="form" method="post" action="/ui/jobs">
+    <label>제품명 *
+      <input name="product_name" required placeholder="예: Sony WH-1000XM5" />
+    </label>
+    <label>키워드
+      <input name="keyword" placeholder="예: 노이즈캔슬링 헤드폰 추천" />
+    </label>
+    <label>카테고리
+      <input name="product_category" placeholder="예: 이어폰/헤드폰" />
+    </label>
+    <label>제품 URL
+      <input name="target_url" placeholder="https://..." />
+    </label>
+    <label>실사용 메모
+      <textarea name="extra_notes" rows="3" placeholder="배터리, 착용감 등 직접 느낀 점"></textarea>
+    </label>
+    <button type="submit">잡 만들고 사진 업로드</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>최근 잡</h2>
+  {% if jobs %}
+  <ul class="job-list">
+    {% for job in jobs %}
+    <li>
+      <a href="/jobs/{{ job.id }}">
+        <strong>{{ job.product_name }}</strong>
+        <span class="status status-{{ job.status }}">{{ job.status }}</span>
+      </a>
+      <small>{{ job.keyword }}</small>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">아직 생성된 잡이 없습니다.</p>
+  {% endif %}
+</section>
+{% endblock %}

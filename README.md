@@ -113,22 +113,21 @@ Invoke-RestMethod -Uri "http://localhost:8000/api/generate" -Method Post -Body $
 
 ---
 
-## 서버 배포 (Docker Compose)
+## NAS / 서버 배포 (Docker)
+
+상세: **[docs/NAS_DEPLOY.md](docs/NAS_DEPLOY.md)** (Synology DSM)
 
 ```bash
-# 서버에서 실행
-git clone <repo> auto_blog
+git clone https://github.com/Mansejin/auto_blog.git
 cd auto_blog
 cp .env.example .env
-# .env 편집 (APP_ENV=production, 실제 API 키 등)
+# GEMINI_API_KEY, CORS_ORIGINS=http://NAS_IP:8000
 
-docker-compose up -d --build
-
-# 헬스체크
-curl http://localhost:8000/api/health
+mkdir -p data/images && sudo chown -R 1000:1000 data
+docker compose up -d --build
 ```
 
-Nginx 리버스 프록시 + HTTPS 설정은 `docker-compose.yml` 주석 참고.
+접속: `http://NAS_IP:8000/`
 
 ---
 

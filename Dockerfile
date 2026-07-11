@@ -1,45 +1,48 @@
-# ──────────────────────────────────────────
-# 빌드 스테이지
-# ──────────────────────────────────────────
-FROM python:3.11-slim AS builder
+# auto_blog — NAS / 서버 프로덕션 이미지
+FROM python:3.12-slim AS builder
 
 WORKDIR /app
 
-# 시스템 의존성 (Pillow, Playwright 빌드용)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc libffi-dev libssl-dev \
+    gcc \
     && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml ./
-RUN pip install --upgrade pip && \
-    pip install --no-cache-dir -e ".[dev]" 2>/dev/null || \
-    pip install --no-cache-dir \
-        fastapi uvicorn[standard] jinja2 python-multipart \
-        pydantic pydantic-settings python-dotenv \
-        openai pillow piexif httpx beautifulsoup4 \
-        sqlmodel aiosqlite apscheduler rich typer
+COPY pyproject.toml README.md ./
+COPY src ./src
 
-# ──────────────────────────────────────────
-# 런타임 스테이지
-# ──────────────────────────────────────────
-FROM python:3.11-slim AS runtime
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir .
+
+FROM python:3.12-slim AS runtime
 
 WORKDIR /app
 
-# Playwright 브라우저 (네이버 자동화용, 선택사항)
-# RUN pip install playwright && playwright install chromium
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libjpeg62-turbo \
+    zlib1g \
+    curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd -m -u 1000 -s /bin/bash appuser
 
-COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
-COPY src/ ./src/
+COPY pyproject.toml README.md ./
+COPY src ./src
 
-# 데이터 디렉터리
-RUN mkdir -p data/images data/db
+RUN mkdir -p /app/data/images \
+    && chown -R appuser:appuser /app
 
-# 비루트 사용자
-RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
 USER appuser
+
+ENV APP_ENV=production \
+    APP_HOST=0.0.0.0 \
+    APP_PORT=8000 \
+    PYTHONUNBUFFERED=1 \
+    TZ=Asia/Seoul
 
 EXPOSE 8000
 
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8000/api/health || exit 1
+
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

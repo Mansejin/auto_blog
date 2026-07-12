@@ -23,8 +23,10 @@ from src.shared.schemas import (
     now_kst,
 )
 from src.shared.store import store
+from src.topic_engine.service import TopicEngineService
 
 api = APIRouter(prefix="/api")
+topic_engine = TopicEngineService()
 
 
 @api.get("/health")
@@ -36,7 +38,29 @@ async def health() -> dict:
         "service": "auto-blog",
         "gemini_configured": bool(settings.gemini_api_key),
         "gemini_model": settings.gemini_model,
+        "naver_blog_crawl_enabled": settings.naver_blog_crawl_enabled,
     }
+
+
+# ────────── Research ──────────
+
+
+@api.get("/research/blogs", response_model=APIResponse)
+async def research_blogs(keyword: str, count: int | None = None) -> APIResponse:
+    """네이버 블로그 키워드 검색 (리서치 전용)."""
+    if not keyword.strip():
+        raise HTTPException(400, "keyword가 필요합니다.")
+    try:
+        posts = await topic_engine.search_blogs(keyword, count=count)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(500, f"블로그 리서치 실패: {exc}") from exc
+
+    return APIResponse(
+        message=f"'{keyword}' 검색 결과 {len(posts)}건",
+        data={"keyword": keyword, "posts": [p.model_dump(mode="json") for p in posts]},
+    )
 
 
 # ────────── Jobs ──────────

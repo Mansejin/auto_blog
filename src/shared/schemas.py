@@ -41,6 +41,17 @@ class ReviewDecision(StrEnum):
     EDIT_REQUESTED = "edit_requested"
 
 
+class NaverBlogSnippet(BaseModel):
+    """네이버 블로그 검색·원문 리서치 결과 1건."""
+
+    url: str
+    mobile_url: str = ""
+    author: str = ""
+    title: str = ""
+    snippet: str = ""
+    content_preview: str = ""
+
+
 class KeywordResearch(BaseModel):
     keyword: str
     search_volume_estimate: int | None = None
@@ -48,6 +59,7 @@ class KeywordResearch(BaseModel):
     related_keywords: list[str] = []
     naver_datalab_trend: list[float] = []
     suggested_title: str | None = None
+    competitor_posts: list[NaverBlogSnippet] = []
     meta: dict[str, Any] = {}
 
 

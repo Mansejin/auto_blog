@@ -32,6 +32,14 @@ class Settings(BaseSettings):
     naver_password: str = ""
     naver_blog_id: str = ""
 
+    # Naver 블로그 리서치 (ToS 위험: 소량·비상업적 용도만)
+    naver_blog_crawl_enabled: bool = True
+    naver_blog_crawl_max_results: int = 8
+    naver_blog_crawl_read_top_n: int = 3
+    naver_blog_crawl_request_delay: float = 0.5
+    naver_blog_crawl_timeout: float = 15.0
+    naver_blog_crawl_content_preview_len: int = 400
+
     # Database
     database_url: str = "sqlite+aiosqlite:///./data/auto_blog.db"
 

@@ -148,9 +148,18 @@ class GeminiWriterService:
     ) -> str:
         related = ""
         suggested = ""
+        competitors = ""
         if research:
             related = ", ".join(research.related_keywords)
             suggested = research.suggested_title or ""
+            if research.competitor_posts:
+                lines = []
+                for idx, post in enumerate(research.competitor_posts[:5], start=1):
+                    preview = post.content_preview or post.snippet
+                    if preview:
+                        preview = preview[:200].replace("\n", " ")
+                    lines.append(f"{idx}. {post.title} — {preview}")
+                competitors = "\n".join(lines)
 
         return f"""다음 장소의 네이버 블로그 플레이스 리뷰를 작성해 주세요.
 
@@ -161,9 +170,12 @@ class GeminiWriterService:
 방문 메모 (작성자 직접 입력): {job.extra_notes or "(없음)"}
 추천 제목 힌트: {suggested or "(없음)"}
 연관 키워드: {related or "(없음)"}
+경쟁 블로그 참고 (표현·구조만 참고, 문장 복사 금지):
+{competitors or "(없음)"}
 첨부 사진: {len(images)}장
 
 사진은 제가 직접 방문해 촬영한 것입니다. 사진과 방문 메모를 중심으로 솔직한 후기를 작성하세요.
+경쟁 글은 SEO·제목 스타일 참고용이며 내용을 베끼지 마세요.
 영업시간·가격·주소는 메모에 없으면 추측하지 마세요.
 """
 
